@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BROTES</string>
+    <string name="title_activity_main">BROTES</string>
+    <string name="package_name">com.hvalles.brotes</string>
+    <string name="custom_url_scheme">com.hvalles.brotes</string>
+</resources>

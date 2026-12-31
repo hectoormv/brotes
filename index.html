@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5F9C74">
+<title>BROTES</title>
+<link rel="icon" href="recursos/icono.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body data-pantalla="casa">
+<canvas id="lienzo" aria-label="BROTES"></canvas>
+
+<main id="casa">
+  <header>
+    <div class="fichero" data-ico="moneda"><b id="c-monedas">0</b><span class="oculto">monedas</span></div>
+    <div class="fichero" data-ico="semilla"><b id="c-semillas">0</b><span class="oculto">semillas</span></div>
+    <div class="fichero" data-ico="material"><b id="c-materiales">0</b><span class="oculto">materiales</span></div>
+    <button class="redondo" id="c-ajustes" data-ico="ajustes" aria-label="Ajustes"></button>
+  </header>
+  <h1 class="logo" aria-label="BROTES"><span>B</span><span>R</span><span class="o">O</span><span>T</span><span>E</span><span>S</span></h1>
+  <button id="c-nueva" hidden data-ico="descarga"><span>Actualizar</span></button>
+  <div id="marcas"></div>
+  <button class="lado" id="ir-izq" hidden aria-label="Ir al estanque"><i></i></button>
+  <button class="lado" id="ir-der" hidden aria-label="Ir al taller"><i></i></button>
+  <nav>
+    <button id="c-tienda" data-ico="tienda"><span>Tienda</span></button>
+    <button id="c-coleccion" data-ico="coleccion"><span>Colección</span></button>
+    <button id="c-jugar"><b>JUGAR</b><small>Nivel 1</small></button>
+    <button id="c-mejoras" data-ico="obra"><span>Mejoras</span></button>
+    <button id="c-mundos" data-ico="mundos"><span>Mundos</span></button>
+  </nav>
+</main>
+
+<main id="partida">
+  <header id="p-cabeza">
+    <div class="p-fila">
+      <div class="p-movs"><b id="p-movs">25</b><span>movs.</span></div>
+      <div class="p-centro">
+        <div class="p-titulo"><span id="p-nivel">Nivel 1</span><span id="p-progreso">0 de 20</span></div>
+        <div id="p-objetivos"></div>
+      </div>
+      <button class="redondo" id="p-pausa" data-ico="pausa" aria-label="Pausa"></button>
+    </div>
+    <div class="p-puntos"><b id="p-puntos">0</b><div class="p-barra"><i id="p-barra"></i><div id="p-marcas"></div></div></div>
+  </header>
+  <div id="p-bandeja"></div>
+</main>
+
+<canvas id="aire" aria-hidden="true"></canvas>
+<div id="aviso" role="status" hidden></div>
+<div id="corte" aria-hidden="true"></div>
+<div id="velo" hidden><div id="panel" class="panel" role="dialog" aria-modal="true"></div></div>
+<div id="carga"><div class="logo" aria-hidden="true"><span>B</span><span>R</span><span class="o">O</span><span>T</span><span>E</span><span>S</span></div><div class="tubo"><i></i></div><p>Regando…</p></div>
+
+<script src="js/nucleo/tablero.js"></script>
+<script src="js/nucleo/niveles.js"></script>
+<script src="js/nucleo/version.js"></script>
+<script src="js/nucleo/guardado.js"></script>
+<script src="js/nucleo/sonido.js"></script>
+<script src="js/arte/papel.js"></script>
+<script src="js/arte/personajes.js"></script>
+<script src="js/arte/invernadero.js"></script>
+<script src="js/arte/mundos.js"></script>
+<script src="js/pantallas/escena.js"></script>
+<script src="js/pantallas/paneles.js"></script>
+<script src="js/pantallas/partida.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

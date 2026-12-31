@@ -1,0 +1,7 @@
+{
+  "appId": "com.hvalles.brotes",
+  "appName": "BROTES",
+  "webDir": "www",
+  "backgroundColor": "#8DBF97",
+  "android": { "backgroundColor": "#8DBF97" }
+}

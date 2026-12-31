@@ -1,0 +1,21 @@
+{
+  "name": "brotes",
+  "version": "0.4.0",
+  "private": true,
+  "description": "BROTES: juego match-3 de plantas. El juego web no necesita nada de esto; solo sirve para crear el APK.",
+  "scripts": {
+    "pruebas": "node pruebas/motor.test.js",
+    "ajustar": "node herramientas/ajustar.js",
+    "web": "node herramientas/preparar-web.js",
+    "un-archivo": "node herramientas/un-archivo.js",
+    "android": "npm run web && cap sync android",
+    "apk": "npm run android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}
