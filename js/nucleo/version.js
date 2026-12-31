@@ -3,7 +3,7 @@
    Al publicar una versión hay que subir el número aquí y en package.json (las pruebas lo comprueban). */
 (function (raiz) {
   'use strict';
-  const VERSION = '0.4.0';
+  const VERSION = '0.5.0';
   const REPO = 'hectoormv/brotes';
   const PAGINA = `https://github.com/${REPO}/releases/latest`;
 

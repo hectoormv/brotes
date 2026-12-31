@@ -18,7 +18,7 @@
     const caja = $('#marcas');
     caja.innerHTML = '';
     for (const m of A.MEJORAS) {
-      if (E.hecha(m.id) || !E.abierta(m.zona)) continue;
+      if (E.hecha(m.id) || !E.abierta(m.zona) || E.enObra.size) continue;
       const b = document.createElement('button'), cerrado = Q.bloqueo(m), puede = !cerrado && G.puedePagar(m.precio);
       b.className = 'marca-obra' + (puede ? ' puede' : '');
       b.innerHTML = P.icono(cerrado ? 'candado' : 'obra');
@@ -32,16 +32,35 @@
   }
   const mirar = (x) => { destino = Math.max(-E.vista.lim, Math.min(E.vista.lim, x - 1200)); };
 
+  const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
+  let pasando = false;
+  /* Cortina de hojas: se cierra del todo, se cambia de pantalla detrás y se abre. */
+  async function cortina(cambiar) {
+    if (pasando) return false;
+    pasando = true;
+    const c = $('#corte');
+    try {
+      c.className = 'cierra'; await pausa(560);
+      await cambiar();
+      await pausa(160);
+      c.className = 'abre'; await pausa(660);
+    } finally { c.className = ''; pasando = false; }
+    return true;
+  }
+
   async function restaurar(m) {
-    if (E.hecha(m.id) || Q.bloqueo(m) || !G.pagar(m.precio)) return;
-    mirar(m.x);
+    if (E.enObra.size || E.hecha(m.id) || Q.bloqueo(m) || !G.pagar(m.precio)) return;
+    Q.quitarAviso(); mirar(m.x);
     // Dibuja la versión restaurada antes de cambiarla, para que no parpadee.
     const nuevos = A.OBJETOS.filter((o) => o.si === m.id || (m.abre && o.zona === m.abre && !o.si));
     G.estado.mejoras.push(m.id); G.guardar();
-    G.estado.mejoras.pop();
-    await Promise.all(nuevos.map(E.objeto));
-    G.estado.mejoras.push(m.id);
-    await E.preparar();
+    await Promise.all(nuevos.map(E.objeto)).then(() => E.preparar());
+    E.enObra.add(m.id); refrescar();
+    // Primero llega la cámara, luego los martillazos y por fin el cambio.
+    for (let i = 0; i < 40 && destino !== null && Math.abs(destino - E.cam.x) > 14; i++) await pausa(50);
+    await martillar(m);
+    E.enObra.delete(m.id);
+    E.estrenar(m.id);
     S.tocar('restaurar'); S.vibrar([20, 60, 30]);
     E.celebrar(m.x, m.y); E.celebrar(m.x - 120, m.y + 60); E.celebrar(m.x + 120, m.y + 60);
     E.tiesto.gesto = 3;
@@ -50,21 +69,40 @@
     Q.aviso(hechas ? '¡Está entero! Tu tía abuela estaría llorando. Yo también.' : { camino: '¡Por fin se ve el suelo!', cristales: '¡Luz! Casi no me acordaba.', parterres: 'Huele a primavera.', fuente: 'Echaba de menos ese ruidito.', farolillos: 'Esta noche no pienso dormir.', 'zona-estanque': 'Hay un estanque ahí detrás. ¡Lo sabía!', 'zona-taller': 'El taller de semillas. Aquí empezó todo.', setas: '¡Hay alguien durmiendo en el tronco! Se llama Siesta.' }[m.id] || '¡Como nuevo!', 'tiesto', 3600);
   }
 
-  function casa(gano, callado) {
-    B.partida.salir();
-    pantalla = 'casa'; document.body.dataset.pantalla = 'casa';
-    refrescar(); medir();
+  // Tres golpes de martillo con polvo sobre lo que se restaura.
+  async function martillar(m) {
+    const p = E.aPantalla(m.x, m.y), h = document.createElement('div');
+    h.className = 'golpes'; h.innerHTML = P.icono('obra'); h.style.left = p.x + 'px'; h.style.top = Math.max(p.y, 90) + 'px';
+    document.body.append(h);
+    for (let i = 0; i < 3; i++) { await pausa(i ? 420 : 300); S.tocar('martillo'); S.vibrar(15); E.celebrar(m.x, m.y, 7); }
+    await pausa(260); h.remove();
+  }
+
+  async function casa(gano, callado) {
+    B.partida.anular();
+    if (pantalla === 'partida') { if (!(await cortina(() => ponerCasa()))) return; } else ponerCasa();
     if (gano) {
       E.tiesto.gesto = 3;
+      await pausa(300);
       const m = A.MEJORAS.find((x) => !E.hecha(x.id) && !Q.bloqueo(x) && G.puedePagar(x.precio));
       if (m && !callado) { mirar(m.x); Q.aviso(`Ya podemos con esto: ${m.nombre.toLowerCase()}. Toca el martillo.`, 'tiesto', 5000); }
     }
   }
-  function jugar(n) {
+  function ponerCasa() {
+    B.partida.salir();
+    pantalla = 'casa'; document.body.dataset.pantalla = 'casa';
+    refrescar(); medir();
+  }
+  async function jugar(n) {
+    if (pasando) return;
     if (n !== G.nivelActual() && !G.estado.estrellas[n]) return;
     S.iniciar(); B.partida.anular();
-    $('#corte').classList.remove('pasa'); void $('#corte').offsetWidth; $('#corte').classList.add('pasa');
-    setTimeout(() => { pantalla = 'partida'; document.body.dataset.pantalla = 'partida'; B.partida.empezar(n); }, 330);
+    await cortina(async () => {
+      pantalla = 'partida'; document.body.dataset.pantalla = 'partida';
+      B.partida.empezar(n);
+      await B.partida.lista();
+    });
+    B.partida.arrancar();
   }
 
   /* ---------- bucle ---------- */
@@ -82,7 +120,7 @@
   }
 
   function cuadro(ahora) {
-    const dt = Math.min(0.1, (ahora - ultimo) / 1000 || 0.016);
+    const dt = Math.min(0.06, (ahora - ultimo) / 1000 || 0.016);
     ultimo = ahora;
     try {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -94,7 +132,7 @@
         habiaVuelos = B.partida.dibujarVuelos(actx) > 0;
       } else {
         if (habiaVuelos) { actx.setTransform(1, 0, 0, 1, 0, 0); actx.clearRect(0, 0, aire.width, aire.height); habiaVuelos = false; }
-        if (destino !== null) { E.cam.x += (destino - E.cam.x) * Math.min(1, dt * 5); if (Math.abs(destino - E.cam.x) < 1) destino = null; }
+        if (destino !== null) { E.cam.x += (destino - E.cam.x) * Math.min(1, dt * 3.4); if (Math.abs(destino - E.cam.x) < 1) destino = null; }
         else if (!mano && Math.abs(E.cam.vx) > 2) { E.cam.x += E.cam.vx * dt; E.cam.vx *= Math.pow(0.04, dt); }
         E.cam.x = Math.max(-E.vista.lim, Math.min(E.vista.lim, E.cam.x));
         E.dibujar(ctx, dt);
@@ -156,6 +194,7 @@
 
   // Botón Atrás: lo llaman el navegador (popstate) y la app de Android (MainActivity).
   function atras() {
+    if (pasando) return true;
     if (Q.abierto()) { if (Q.cerrable()) Q.cerrar(); return true; }
     if (pantalla === 'partida') { Q.pausa(); return true; }
     return false;
@@ -182,23 +221,32 @@
   const enlace = { '#c-tienda': Q.tienda, '#c-coleccion': Q.coleccion, '#c-mundos': Q.mundos, '#c-mejoras': Q.listaMejoras, '#c-ajustes': Q.ajustes, '#c-nueva': () => Q.actualizar(B.version.ultima), '#p-pausa': Q.pausa, '#c-jugar': () => Q.verNivel(G.nivelActual()), '#ir-izq': () => mirar(430), '#ir-der': () => mirar(1970) };
   Object.keys(enlace).forEach((k) => ($(k).onclick = () => { S.iniciar(); S.tocar('toque'); enlace[k](); }));
 
-  B.app = { casa, jugar, restaurar, refrescar, mirar, atras, get pantalla() { return pantalla; } };
+  const conError = (f) => (...a) => f(...a).catch((e) => console.error(e));
+  B.app = { casa: conError(casa), jugar: conError(jugar), restaurar: conError(restaurar), refrescar, mirar, atras, get pantalla() { return pantalla; } };
 
   (async () => {
     try {
       medir();
-      await Promise.all([E.cargar((k) => ($('#carga i').style.width = Math.round(k * 100) + '%')), document.fonts ? Promise.all([document.fonts.load('800 40px Grandstander'), document.fonts.load('700 16px Nunito')]).catch(() => {}) : 0]);
+      const minimo = pausa(2300); // el logo termina de entrar aunque la carga sea rápida
+      await Promise.all([minimo, E.cargar((k) => ($('#carga .tubo i').style.transform = `scaleX(${k})`)), document.fonts ? Promise.all([document.fonts.load('800 40px Grandstander'), document.fonts.load('700 16px Nunito')]).catch(() => {}) : 0]);
+      $('#carga .tubo i').style.transform = 'scaleX(1)';
+      $('#carga p').textContent = '¡Listo!';
+      await pausa(550); // que se vea la barra llena
       try { history.pushState({ brotes: 1 }, ''); } catch (e) { /* sin historial */ }
-      casa();
+      ponerCasa();
       requestAnimationFrame(cuadro);
-      $('#carga').classList.add('fuera'); setTimeout(() => $('#carga').remove(), 600);
+      await pausa(120);
+      document.body.classList.add('entrando');
+      $('#carga').classList.add('fuera');
+      await pausa(1700);
+      $('#carga').remove(); document.body.classList.remove('entrando');
       document.body.dataset.listo = '1';
       // En segundo plano y sin molestar: si no hay internet, no pasa nada.
       B.version.comprobar().then((r) => { if (r.estado === 'nueva') { B.version.ultima = r; refrescar(); } });
       if (!G.estado.vistos.historia) Q.historia(() => Q.aviso('Pulsa JUGAR y vamos a por esas flores.', 'tiesto', 5000));
     } catch (e) {
       console.error(e);
-      $('#carga p').textContent = 'No se pudo cargar el juego. Comprueba que has descomprimido la carpeta entera y recarga la página.';
+      const c = $('#carga p'); if (c) c.textContent = 'No se pudo cargar el juego. Comprueba que has descomprimido la carpeta entera y recarga la página.';
     }
   })();
 })();

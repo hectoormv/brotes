@@ -1,6 +1,6 @@
 {
   "name": "brotes",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "BROTES: juego match-3 de plantas. El juego web no necesita nada de esto; solo sirve para crear el APK.",
   "scripts": {

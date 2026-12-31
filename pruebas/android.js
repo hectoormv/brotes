@@ -96,7 +96,8 @@ async function tocar(w, sel) { const p = await hasta(() => centro(w, sel), 15000
   await foto(w, 'pausa');
   adb('shell', 'input', 'keyevent', 'BACK'); await dormir(4000);
   ok(await w.js("document.querySelector('#velo').hidden && BROTES.app.pantalla==='partida'"), 'Atrás otra vez vuelve a la partida');
-  await tocar(w, '#p-pausa'); await tocar(w, '#a-casa'); await dormir(2000);
+  await tocar(w, '#p-pausa'); await tocar(w, '#a-casa');
+  await hasta(() => w.js("BROTES.app.pantalla==='casa' && document.querySelector('#corte').className===''"), 60000, 'volver al invernadero');
   ok(await w.js("BROTES.app.pantalla==='casa'"), 'se sale al invernadero');
 
   // Progreso y persistencia
@@ -125,7 +126,7 @@ async function tocar(w, sel) { const p = await hasta(() => centro(w, sel), 15000
   // Un nivel de cada mundo en el WebView de Android
   await w.js("(()=>{const e=BROTES.guardado.estado;for(let i=1;i<=80;i++)e.estrellas[i]=1})()");
   for (const n of [20, 26, 38, 50, 55, 65, 80]) {
-    await w.js(`BROTES.app.jugar(${n})`); await dormir(3000);
+    await w.js(`BROTES.app.jugar(${n})`); await dormir(500);
     await hasta(() => w.js('!BROTES.partida._ver().ocupado'), 120000, 'nivel ' + n);
     if (n === 80 || n === 50) await foto(w, 'nivel' + n);
   }

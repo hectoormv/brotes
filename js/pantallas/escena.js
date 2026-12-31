@@ -28,7 +28,8 @@
   const personaje = (id, e) => pedir(`p:${id}:${e}`, () => rasterizar(svg(104, 100, `<g transform="translate(${id === 'tiesto' ? 0 : 2} 0)">${dibujoDe(id, e)}</g>`, { borde: 3.6, grano: 0.3 }), TAM * 1.04, TAM));
 
   const est = () => B.guardado.estado;
-  const hecha = (id) => est().mejoras.includes(id);
+  const enObra = new Set(); // pagadas y guardadas, pero su animación aún no ha terminado
+  const hecha = (id) => est().mejoras.includes(id) && !enObra.has(id);
   const abierta = (z) => !z || z === 'rotonda' || hecha('zona-' + z);
   const FACTOR = { cristales: 0.24, parterres: 0.26, fuente: 0.12, camino: 0.18, farolillos: 0.1, estanque: 0.04, estanteria: 0.03, hortensias: 0.03 };
   const vida = () => Object.keys(FACTOR).reduce((s, k) => s + (hecha(k) ? FACTOR[k] : 0), 0);
@@ -88,10 +89,12 @@
   const motas = Array.from({ length: 34 }, (_, i) => ({ x: Math.random() * A.ANCHO, y: 200 + Math.random() * 1100, f: Math.random() * 6.28, v: 0.4 + Math.random() * 0.8, r: 2 + Math.random() * 3.4, i }));
   const maris = Array.from({ length: 9 }, (_, i) => ({ f: i * 2.1, x: 820 + ((i * 397) % 780), y: 560 + ((i * 211) % 560), c: ['#F58A5B', '#EE86A6', '#8FC1EE', '#FFD45E'][i % 4], v: 0.5 + (i % 3) * 0.16 }));
   const estallidos = [];
-  function celebrar(x, y) {
-    for (let i = 0; i < 46; i++) {
+  const recien = {}; // mejora → momento en que se hizo: lo nuevo crece desde el suelo
+  const estrenar = (id) => (recien[id] = tiempo);
+  function celebrar(x, y, n) {
+    for (let i = 0; i < (n || 46); i++) {
       const a = Math.random() * 6.28, v = 160 + Math.random() * 420;
-      estallidos.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260, t: 0, d: 1 + Math.random() * 0.8, r: 9 + Math.random() * 13, g: Math.random() * 6, c: ['#F5818A', '#FFC93C', '#8FCB7A', '#9BD8F2', '#BD97E6', '#FFF5DE'][i % 6] });
+      estallidos.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260, t: 0, d: 1.7 + Math.random() * 1.1, r: 9 + Math.random() * 13, g: Math.random() * 6, c: ['#F5818A', '#FFC93C', '#8FCB7A', '#9BD8F2', '#BD97E6', '#FFF5DE'][i % 6] });
     }
   }
 
@@ -138,6 +141,8 @@
         if (p.x + w * e < 0 || p.x - w * e > W) continue;
         ctx.save();
         ctx.translate(p.x, p.y);
+        const nac = recien[s.si] === undefined ? 1 : (tiempo - recien[s.si]) / 0.9;
+        if (nac < 1) { const q = nac - 1, z = 0.35 + 0.65 * (1 + 2.6 * q ** 3 + 1.6 * q * q); ctx.scale(z, z); ctx.globalAlpha = Math.min(1, nac * 4); }
         if (s.gira) { ctx.rotate(t * s.gira); ctx.drawImage(c, (-w / 2) * e, (-h / 2) * e, w * e, h * e); }
         else {
           if (s.mece) ctx.transform(1, 0, Math.sin(t * 1.1 + s.x) * s.mece * (arriba ? 1 : -1) * 2, 1, 0, 0);
@@ -179,7 +184,7 @@
     if (!o.sinHabitantes) maris.slice(0, Math.round(v * 9)).forEach((m) => mariposa(ctx, m, t, e));
 
     for (let i = estallidos.length - 1; i >= 0; i--) {
-      const p = estallidos[i]; p.t += dt; p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.g += dt * 5;
+      const p = estallidos[i]; p.t += dt; p.vy += 380 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.g += dt * 5;
       if (p.t > p.d) { estallidos.splice(i, 1); continue; }
       const q = aPantalla(p.x, p.y);
       petalo(ctx, q.x, q.y, p.r * e * 1.5, p.g, p.c, 1 - p.t / p.d);
@@ -237,5 +242,5 @@
     ctx.drawImage(c, (-s * 1.04) / 2, -s, s * 1.04, s); ctx.restore();
   }
 
-  B.escena = { img, cargar, preparar, objeto, personaje, dibujar, medir, aPantalla, cam, vista, vida, hecha, abierta, descubierto, celebrar, petalo, halo, HABITANTES, tiesto, TAM };
+  B.escena = { img, cargar, preparar, objeto, personaje, dibujar, medir, aPantalla, cam, vista, vida, hecha, abierta, descubierto, celebrar, estrenar, enObra, petalo, halo, HABITANTES, tiesto, TAM };
 })();

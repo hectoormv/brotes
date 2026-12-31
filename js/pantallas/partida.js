@@ -42,12 +42,22 @@
     verMundo();
     activa = true;
     pintarHUD(); medir();
-    const caen = tab.celdas.map((p, i) => {
+  }
+  /* Segunda parte del inicio: se llama con la cortina ya abierta, para que se vea entero. */
+  async function arrancar() {
+    const mio = intento;
+    await espera(200);
+    if (mio !== intento) return;
+    await Promise.all(tab.celdas.map((p, i) => {
       if (!p) return null;
       const v = piezas.get(p.id), y1 = fila(i), y0 = v.y;
-      return anima(430, (k) => { v.y = y0 + (y1 - y0) * suave(k); if (k === 1) v.aplasta = 0.24; }, (7 - fila(i)) * 34 + col(i) * 14);
-    });
-    Promise.all(caen).then(() => { ocupado = false; consejoInicial(); });
+      return anima(680, (k) => { v.y = y0 + (y1 - y0) * suave(k); if (k === 1) v.aplasta = 0.24; }, (7 - fila(i)) * 75 + col(i) * 28);
+    }));
+    if (mio !== intento) return;
+    rotular('¡A brotar!'); S.tocar('nace');
+    await espera(700);
+    if (mio !== intento) return;
+    ocupado = false; consejoInicial();
   }
   const nueva = (id, tipo, esp, x, y) => ({ id, tipo, esp, x, y, esc: 1, rot: 0, alfa: 1, aplasta: 0, fase: Math.random() * 9, feliz: 0 });
 
@@ -193,7 +203,7 @@
     const va = piezas.get(tab.celdas[a].id), vb = piezas.get(tab.celdas[b].id);
     const r = tab.mover(a, b);
     const mio = intento;
-    const cruzar = (ida) => anima(150, (k) => {
+    const cruzar = (ida) => anima(230, (k) => {
       const q = ida ? suave(k) : 1 - suave(k);
       va.x = col(a) + (col(b) - col(a)) * q; va.y = fila(a) + (fila(b) - fila(a)) * q;
       vb.x = col(b) + (col(a) - col(b)) * q; vb.y = fila(b) + (fila(a) - fila(b)) * q;
@@ -202,7 +212,7 @@
     S.tocar('mover');
     await cruzar(true);
     if (mio !== intento) return;
-    if (!r.valido) { S.tocar('malo'); S.vibrar(18); await cruzar(false); ocupado = false; return; }
+    if (!r.valido) { S.tocar('malo'); S.vibrar(18); await espera(70); await cruzar(false); ocupado = false; return; }
     jugar(r, true);
   }
   function usarPot(i) {
@@ -245,6 +255,7 @@
     actualizarHUD(); verMundo();
     if (completo()) return ganar();
     if (movs <= 0) return perder();
+    if (rotulo) { await finRotulo(); if (mio !== intento) return; }
     ocupado = false; inactivo = 0;
     if (movs === 5) B.paneles.aviso('Quedan 5 movimientos.', 'tiesto', 2600);
   }
@@ -253,32 +264,34 @@
 
   async function animarPaso(p) {
     if (p.tipo === 'reorganizar') {
-      rotular('¡A remover la tierra!');
+      await finRotulo(); rotular('¡A remover la tierra!'); await espera(450);
       await Promise.all(p.mueve.map((m) => {
         const v = piezas.get(m.id), x0 = v.x, y0 = v.y;
-        return anima(620, (k) => { const q = suave(k), l = Math.sin(k * 3.14); v.x = x0 + (col(m.a) - x0) * q + (3.5 - x0) * l * 0.4; v.y = y0 + (fila(m.a) - y0) * q + (3.5 - y0) * l * 0.4; v.rot = l * 0.6; });
+        return anima(950, (k) => { const q = suave(k), l = Math.sin(k * 3.14); v.x = x0 + (col(m.a) - x0) * q + (3.5 - x0) * l * 0.4; v.y = y0 + (fila(m.a) - y0) * q + (3.5 - y0) * l * 0.4; v.rot = l * 0.6; });
       }));
       return;
     }
     if (p.tipo === 'sombra') {
       S.tocar('sombra');
-      await anima(380, (k) => (ve.sombra[p.i] = k));
+      await anima(650, (k) => (ve.sombra[p.i] = k));
       actualizarSuave();
       return;
     }
     if (p.tipo === 'marea') {
+      await finRotulo();
       ve.marea = p.gravedad; S.tocar('regadera');
       rotular(p.gravedad < 0 ? '¡Sube la marea!' : 'Baja la marea');
-      await anima(650, (k) => (ve.cambio = k)); ve.cambio = 0;
+      await anima(1300, (k) => (ve.cambio = k)); ve.cambio = 0;
       return;
     }
     if (p.tipo === 'viento') {
+      await finRotulo();
       S.tocar('viento'); rotular('¡Viento!');
-      efectos.push({ clase: 'viento', y: p.fila, dir: p.dir, x: 0, t: 0, d: 0.75 });
-      await espera(160);
+      efectos.push({ clase: 'viento', y: p.fila, dir: p.dir, x: 0, t: 0, d: 1.5 });
+      await espera(450);
       await Promise.all(p.mueve.map((m) => {
         const v = piezas.get(m.id), x0 = col(m.de), x1 = col(m.a), vuelta = Math.sign(x1 - x0) !== p.dir;
-        return anima(420, (k) => {
+        return anima(800, (k) => {
           const q = suave(k);
           // La que sale por un lado entra por el otro.
           if (vuelta) v.x = q < 0.5 ? x0 + p.dir * q * 2.4 : x1 - p.dir * (1 - q) * 2.4; else v.x = x0 + (x1 - x0) * q;
@@ -288,30 +301,31 @@
       return;
     }
     if (p.tipo === 'renovar') {
-      rotular('¡Semillas nuevas!');
+      await finRotulo(); rotular('¡Semillas nuevas!');
       piezas.clear();
-      await Promise.all(p.piezas.map((q) => { const v = Object.assign(nueva(q.id, q.tipo, q.esp, col(q.a), fila(q.a)), { liana: q.liana, hielo: q.hielo }); v.esc = 0; piezas.set(q.id, v); return anima(300, (k) => (v.esc = rebote(k)), q.a * 6); }));
+      await Promise.all(p.piezas.map((q) => { const v = Object.assign(nueva(q.id, q.tipo, q.esp, col(q.a), fila(q.a)), { liana: q.liana, hielo: q.hielo }); v.esc = 0; piezas.set(q.id, v); return anima(450, (k) => (v.esc = rebote(k)), q.a * 14); }));
       return;
     }
     if (p.tipo === 'convertir') {
       S.tocar('arcoiris');
-      await Promise.all(p.celdas.map((q, i) => anima(210, (k) => {
+      await Promise.all(p.celdas.map((q, i) => anima(340, (k) => {
         const v = piezas.get(q.id);
         if (k > 0.5 && !v.esp) { v.esp = q.esp; petalos(col(q.i), fila(q.i), COLOR[q.antes], 4); }
         v.esc = k < 0.5 ? 1 - k * 1.7 : rebote((k - 0.5) * 2);
-      }, i * 60)));
-      await espera(160);
+      }, i * 90)));
+      await espera(300);
       return;
     }
 
+    if (p.cascada > 1) await finRotulo();
     // Eliminar: primero las ondas de los potenciadores.
     const retraso = {};
     let maxR = 0;
     for (const e of p.efectos) {
-      const base = e.onda * 150;
+      const base = e.onda * 280;
       anima(1, () => {}, base).then(() => explosion(e));
       for (const c of e.celdas) {
-        const d = e.esp === 'regadera' || e.esp === 'tormenta' ? (Math.abs(fila(c) - fila(e.i)) + Math.abs(col(c) - col(e.i))) * 34 : e.esp === 'arcoiris' ? 180 + ((c * 37) % 9) * 24 : 40;
+        const d = e.esp === 'regadera' || e.esp === 'tormenta' ? (Math.abs(fila(c) - fila(e.i)) + Math.abs(col(c) - col(e.i))) * 50 : e.esp === 'arcoiris' ? 420 + ((c * 37) % 9) * 45 : e.esp === 'martillo' ? 300 : 110;
         const v = base + d;
         if (retraso[c] === undefined || v < retraso[c]) retraso[c] = v;
         maxR = Math.max(maxR, v);
@@ -322,20 +336,21 @@
 
     const antes = puntos, suma = p.puntos;
     puntos += suma;
-    anima(420, (k) => ($('#p-puntos').textContent = Math.round(antes + suma * k).toLocaleString('es-ES')));
+    anima(650, (k) => ($('#p-puntos').textContent = Math.round(antes + suma * k).toLocaleString('es-ES')));
     // Cifra ganada, sobre el centro de lo eliminado.
     if (p.quitar.length) {
       const mx = p.quitar.reduce((s, q) => s + col(q.i), 0) / p.quitar.length, my = p.quitar.reduce((s, q) => s + fila(q.i), 0) / p.quitar.length;
-      efectos.push({ clase: 'cifra', x: mx, y: my, texto: '+' + suma, t: 0, d: 0.95 });
+      efectos.push({ clase: 'cifra', x: mx, y: my, texto: '+' + suma, t: 0, d: 1.3 });
     }
 
     await Promise.all(p.quitar.map((q) => {
       const v = piezas.get(q.id);
       if (!v) return null;
       v.feliz = 1;
-      return anima(210, (k) => {
-        v.esc = k < 0.35 ? 1 + k * 0.6 : Math.max(0, 1.21 * (1 - (k - 0.35) / 0.65));
-        v.rot = k * 0.35 * (v.id % 2 ? 1 : -1);
+      // Primero sonríen, luego se recogen.
+      return anima(430, (k) => {
+        v.esc = k < 0.5 ? 1 + Math.sin(k * 3.14) * 0.2 : Math.max(0, 1.2 * (1 - (k - 0.5) / 0.5));
+        v.rot = Math.max(0, k - 0.4) * 0.6 * (v.id % 2 ? 1 : -1);
         if (k === 1) {
           piezas.delete(q.id);
           if (q.tipo >= 0 || q.semilla) petalos(col(q.i), fila(q.i), q.semilla ? '#CDECF8' : COLOR[q.tipo], p.quitar.length > 20 ? 3 : 6);
@@ -351,26 +366,29 @@
     }
     for (const q of p.golpes) { const v = piezas.get(q.id); if (v) { v.hielo = q.hielo; v.aplasta = 0.2; } petalos(col(q.i), fila(q.i), '#CDECF8', 6); }
     if (p.golpes.length || p.quitar.some((q) => q.semilla)) S.tocar('hielo');
-    for (const i of p.luz) { anima(300, (k) => (ve.sombra[i] = 1 - k)); if (p.luz.length < 9 || i % 2) volar('sombra', i); }
+    for (const i of p.luz) { anima(500, (k) => (ve.sombra[i] = 1 - k)); if (p.luz.length < 9 || i % 2) volar('sombra', i); }
     if (p.riega.length) { placa = null; p.riega.forEach((i) => ve.tierra[i]--); p.riega.forEach((i, k) => { gotas(col(i), fila(i)); if (p.tierra && k < p.tierra) volar('tierra', i); }); }
     actualizarSuave();
 
+    const nacen = [];
     for (const n of p.nacen) {
       const v = nueva(n.id, -1, n.esp, col(n.i), fila(n.i)); v.esc = 0;
       piezas.set(n.id, v);
-      anima(320, (k) => (v.esc = rebote(k)));
+      nacen.push(anima(480, (k) => (v.esc = rebote(k))));
       S.tocar('nace');
       explicar(n.esp);
     }
+    await Promise.all(nacen);
+    await espera(60);
     const caida = (v, x, y0, y1) => {
       const d = y1 - y0;
-      return anima(110 + Math.sqrt(Math.abs(d)) * 150, (k) => { v.x = x; v.y = y0 + d * k * k; if (k === 1) v.aplasta = 0.2; });
+      return anima(140 + Math.sqrt(Math.abs(d)) * 185, (k) => { v.x = x; v.y = y0 + d * k * k; if (k === 1) v.aplasta = 0.2; });
     };
     const ts = [];
     for (const c of p.caen) { const v = piezas.get(c.id); ts.push(caida(v, col(c.a), v.y, fila(c.a))); }
     for (const n of p.nuevas) { const v = nueva(n.id, n.tipo, null, col(n.a), n.desdeFila); piezas.set(n.id, v); ts.push(caida(v, col(n.a), n.desdeFila, fila(n.a))); }
     await Promise.all(ts);
-    await espera(90);
+    await espera(210); // que asienten antes de la siguiente cascada
   }
   const actualizarSuave = () => { const m = $('#p-puntos').textContent; actualizarHUD(); $('#p-puntos').textContent = m; };
 
@@ -388,14 +406,14 @@
   function explosion(e) {
     S.tocar({ superbomba: 'bomba', tormenta: 'regadera', todo: 'arcoiris' }[e.esp] || e.esp);
     S.vibrar(e.esp === 'martillo' ? 20 : 35);
-    efectos.push({ clase: e.esp, x: col(e.i), y: fila(e.i), celdas: e.celdas, t: 0, d: e.esp === 'arcoiris' || e.esp === 'todo' ? 0.7 : 0.5 });
+    efectos.push({ clase: e.esp, x: col(e.i), y: fila(e.i), celdas: e.celdas, t: 0, d: e.esp === 'arcoiris' || e.esp === 'todo' ? 1.2 : 0.85 });
     if (!reducido && e.esp !== 'martillo') temblor = Math.max(temblor, e.esp === 'regadera' ? 0.35 : 0.7);
   }
   function petalos(x, y, color, n) {
     if (parts.length > 260) return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, v = 1.5 + Math.random() * 4.5;
-      parts.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2.5, t: 0, d: 0.5 + Math.random() * 0.45, r: 0.09 + Math.random() * 0.1, g: a, vg: (Math.random() - 0.5) * 12, c: color });
+      parts.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 2.5, t: 0, d: 0.75 + Math.random() * 0.55, r: 0.09 + Math.random() * 0.1, g: a, vg: (Math.random() - 0.5) * 12, c: color });
     }
   }
   const gotas = (x, y) => petalos(x, y, '#7CC7EE', 6);
@@ -406,7 +424,7 @@
     const v = { k, x: x0, y: y0, e: 1 };
     vuelos.push(v);
     const lado = (Math.random() - 0.5) * L.c * 4, x1 = r.left + r.width * 0.35, y1 = r.top + r.height / 2;
-    anima(520 + Math.random() * 160, (q) => {
+    anima(780 + Math.random() * 220, (q) => {
       const z = q * q * (3 - 2 * q);
       v.x = x0 + (x1 - x0) * z + Math.sin(q * 3.14) * lado; v.y = y0 + (y1 - y0) * z + Math.sin(q * 3.14) * L.c * 0.7; v.e = 1 - q * 0.45;
     }, Math.random() * 90).then(() => {
@@ -415,7 +433,15 @@
       o.classList.remove('late'); void o.offsetWidth; o.classList.add('late');
     });
   }
+  const ROTULO = 1.35;
   const rotular = (texto, n) => (rotulo = { texto, t: 0, n: n || 1 });
+  // Un cartel nunca tapa a otro a medias.
+  const finRotulo = async () => { if (rotulo) await espera(Math.max(0, ROTULO - rotulo.t) * 1000); };
+  // Espera a que no quede nada moviéndose: pétalos, brillos, vuelos y carteles.
+  async function calma() {
+    const mio = intento;
+    while (mio === intento && (rotulo || vuelos.length || efectos.length || parts.length)) await espera(60);
+  }
 
   /* ---------- final ---------- */
 
@@ -428,19 +454,29 @@
     const est = nivel.estrellas.filter((e) => total >= e).length;
     const res = G.premiar(nivel.n, est, total, sobran);
     contar(pasos);
+    await calma();
+    if (mio !== intento) return;
     rotular('¡Conseguido!', 3); S.tocar('victoria');
     for (const v of piezas.values()) v.feliz = 3;
-    await espera(900);
+    await espera(1700);
     if (mio !== intento) return;
     movs = 0; $('#p-movs').textContent = 0;
     for (const p of pasos) { await animarPaso(p); if (mio !== intento) return; }
     actualizarHUD();
-    await espera(350);
+    await calma();
+    await espera(500);
     if (mio !== intento) return;
     B.paneles.victoria({ nivel, estrellas: est, puntos: total, premio: res.premio, record: res.record && !res.primera, primera: res.primera, mundo: res.mundo });
   }
-  function perder() {
-    fin = true; S.tocar('derrota');
+  async function perder() {
+    const mio = intento;
+    fin = true;
+    await calma();
+    if (mio !== intento) return;
+    S.tocar('derrota'); rotular('Sin movimientos');
+    await calma();
+    await espera(250);
+    if (mio !== intento) return;
     B.paneles.derrota({ nivel, faltan, nombreObj, dibujoObj, seguir: () => { fin = false; ocupado = false; movs += 5; actualizarHUD(); } });
   }
   // Anula el intento en curso (reiniciar, salir): ya no puede ganar ni perder.
@@ -468,7 +504,7 @@
     prepararJardinera();
   }
 
-  let pidiendo = 0;
+  let pidiendo = 0, conJardinera = Promise.resolve();
   function prepararJardinera() {
     const w = Math.min(L.W + 30, L.w * 1.17), h = Math.max(130, L.pieH + 40), n = ++pidiendo, dpr = Math.min(devicePixelRatio || 1, 2);
     const k = 1000 / w, H = h * k, r = B.motor.azar(5);
@@ -479,7 +515,7 @@
     const cuerpo = capa(terrones) + capa(hierba) +
       capa(`<path d="M44 92H956L920 ${H + 30}H80Z" fill="#A9CBA6"/>`) + `<path d="M56 128H944L938 146H62Z" fill="#8DB48D"/>` +
       capa(`<rect x="14" y="58" width="972" height="54" rx="16" fill="#C6DFBF"/>`) + `<rect x="30" y="66" width="940" height="8" rx="4" fill="#E2F0DB"/>` + capa(raices);
-    rasterizar(svg(1000, Math.round(H), cuerpo, { borde: 5, sombra: 6, capa: 2.4, grano: 0.3 }), w * dpr, h * dpr).then((cv) => { if (n === pidiendo) jardinera = { cv, w, h }; });
+    conJardinera = rasterizar(svg(1000, Math.round(H), cuerpo, { borde: 5, sombra: 6, capa: 2.4, grano: 0.3 }), w * dpr, h * dpr).then((cv) => { if (n === pidiendo) jardinera = { cv, w, h }; });
   }
 
   function hacerPlaca() {
@@ -596,7 +632,7 @@
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.t += dt;
       if (p.t >= p.d) { parts.splice(i, 1); continue; }
-      p.vy += 14 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.g += p.vg * dt;
+      p.vy += 9 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.g += p.vg * dt;
       E.petalo(ctx, L.x + p.x * c, L.y + p.y * c, p.r * c, p.g, p.c, 1 - p.t / p.d);
     }
     for (const e of efectos) if (e.clase === 'cifra') efecto(ctx, e, e.t / e.d);
@@ -604,11 +640,11 @@
 
     if (rotulo) {
       rotulo.t += dt;
-      const k = rotulo.t / 1.1;
+      const k = rotulo.t / ROTULO;
       if (k >= 1) rotulo = null;
       else {
-        const s = Math.min(L.w * 0.13, 62) * (0.9 + Math.min(4, rotulo.n) * 0.05) * (k < 0.25 ? rebote(k * 4) : 1);
-        ctx.save(); ctx.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1; ctx.translate(L.W / 2, L.y + L.h * 0.42 - k * 26); ctx.rotate(-0.05);
+        const s = Math.min(L.w * 0.13, 62) * (0.9 + Math.min(4, rotulo.n) * 0.05) * (k < 0.3 ? rebote(k / 0.3) : 1);
+        ctx.save(); ctx.globalAlpha = k > 0.8 ? (1 - k) * 5 : 1; ctx.translate(L.W / 2, L.y + L.h * 0.42 - k * 26); ctx.rotate(-0.05);
         ctx.font = `800 ${s}px Grandstander, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
         const an = ctx.measureText(rotulo.texto).width; if (an > L.w * 0.94) ctx.scale((L.w * 0.94) / an, (L.w * 0.94) / an);
         ctx.strokeStyle = 'rgba(30,60,42,.35)'; ctx.lineWidth = s * 0.3; ctx.strokeText(rotulo.texto, 0, s * 0.09);
@@ -697,7 +733,7 @@
   }
 
   B.partida = {
-    empezar, anular, salir, medir, dibujar, dibujarVuelos, abajo, mueve, arriba, estrellas, bandeja,
+    empezar, arrancar, lista: () => conJardinera, anular, salir, medir, dibujar, dibujarVuelos, abajo, mueve, arriba, estrellas, bandeja,
     get activa() { return activa; }, get nivel() { return nivel; },
     // Solo para las pruebas automáticas.
     _ver: () => ({ tab, movs, puntos, faltan, ocupado, fin, L, piezas })

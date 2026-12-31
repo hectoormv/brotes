@@ -14,6 +14,7 @@
   let alCerrar = null, volverA = null;
   function abrir(clase, html, op) {
     const o = op || {};
+    $$('.despedida').forEach((d) => d.remove()); // viene otro panel: sin parpadeo
     if ($('#velo').hidden) volverA = document.activeElement;
     alCerrar = o.fijo ? undefined : o.alCerrar || null;
     $('#velo').hidden = false;
@@ -27,8 +28,17 @@
     if (f) f.focus({ preventScroll: true });
     return $('#panel');
   }
+  // Copia sin función que se desvanece mientras el juego sigue ya disponible.
+  function despedir() {
+    const v = $('#velo'), d = v.cloneNode(true), a = $$('canvas', v);
+    $$('canvas', d).forEach((c, i) => { if (a[i].width) c.getContext('2d').drawImage(a[i], 0, 0); });
+    $$('[id]', d).forEach((x) => x.removeAttribute('id'));
+    d.id = ''; d.className = 'despedida'; d.inert = true; d.setAttribute('aria-hidden', 'true');
+    document.body.append(d); setTimeout(() => d.remove(), 320);
+  }
   function cerrar() {
     const f = alCerrar;
+    if (!$('#velo').hidden) despedir();
     $('#velo').hidden = true; $('#panel').innerHTML = ''; $$('.confeti').forEach((c) => c.remove()); alCerrar = null;
     if (volverA && volverA.isConnected) volverA.focus({ preventScroll: true });
     if (f) f();
@@ -62,16 +72,23 @@
 
   /* ---------- avisos ---------- */
 
-  let relojAviso;
+  let relojAviso, relojSale;
   function aviso(texto, quien, ms) {
     clearTimeout(relojAviso);
     const a = $('#aviso');
     a.innerHTML = `<canvas data-p="${quien || 'tiesto'}" data-e="feliz"></canvas><p></p>`;
     $('p', a).textContent = texto; hidratar(a);
+    clearTimeout(relojSale); a.classList.remove('sale');
     a.hidden = false; a.classList.remove('entra'); void a.offsetWidth; a.classList.add('entra');
     if (ms) relojAviso = setTimeout(quitarAviso, ms);
   }
-  function quitarAviso() { clearTimeout(relojAviso); $('#aviso').hidden = true; }
+  function quitarAviso() {
+    clearTimeout(relojAviso);
+    const a = $('#aviso');
+    if (a.hidden || a.classList.contains('sale')) return;
+    a.classList.remove('entra'); a.classList.add('sale');
+    relojSale = setTimeout(() => { a.hidden = true; a.classList.remove('sale'); }, 260);
+  }
 
   /* ---------- historia ---------- */
 
@@ -120,22 +137,26 @@
       ${zona ? `<p class="nota">Ya puedes ${zona.nombre.toLowerCase()} desde el invernadero.</p>` : ''}
       ${r.mundo ? `<div class="hallazgo"><canvas data-p="tiesto" data-e="feliz"></canvas><p><b>${hay ? `Se abre: ${B.datos.MUNDOS[r.nivel.n / 10].nombre}.` : '¡Has completado los ocho mundos!'}</b><br>De regalo, un potenciador de cada.</p></div>` : ''}
       <div class="fila"><button class="btn${hay ? ' suave' : ''}" id="a-casa">Volver al invernadero</button>${hay ? '<button class="btn" id="sig" data-foco>Siguiente nivel</button>' : ''}</div>`, { fijo: true });
-    for (let i = 0; i < r.estrellas; i++) setTimeout(() => S.tocar('estrella', i), 350 + i * 330);
+    // Estrellas, luego monedas y luego lo demás. Los botones funcionan desde el principio.
+    const finEstrellas = 600 + r.estrellas * 600, aqui = $('#panel h2');
+    $('#panel').style.setProperty('--fin', finEstrellas + 'ms');
+    for (let i = 0; i < r.estrellas; i++) setTimeout(() => aqui.isConnected && S.tocar('estrella', i), 750 + i * 600);
     setTimeout(() => {
+      if (!aqui.isConnected) return;
       S.tocar('moneda');
       const t0 = performance.now();
-      const paso = () => { const k = Math.min(1, (performance.now() - t0) / 700); $$('[data-hasta]').forEach((b) => (b.textContent = Math.round(b.dataset.hasta * k))); if (k < 1) requestAnimationFrame(paso); };
+      const paso = () => { const k = Math.min(1, (performance.now() - t0) / 1100); $$('[data-hasta]').forEach((b) => (b.textContent = Math.round(b.dataset.hasta * k))); if (k < 1) requestAnimationFrame(paso); };
       paso();
-    }, 500);
+    }, finEstrellas + 250);
     confeti();
     boton('#a-casa', () => { cerrar(); B.app.casa(true); });
-    boton('#sig', () => { cerrar(); B.app.casa(true, true); verNivel(r.nivel.n + 1); });
+    boton('#sig', () => { cerrar(); B.app.casa(true, true).then(() => { if (!abierto() && B.app.pantalla === 'casa') verNivel(r.nivel.n + 1); }); });
   }
   function confeti() {
     const c = ['#F5818A', '#FFC93C', '#8FCB7A', '#9BD8F2', '#BD97E6', '#F58A5B'];
     const h = document.createElement('div'); h.className = 'confeti'; h.setAttribute('aria-hidden', 'true');
-    h.innerHTML = Array.from({ length: 44 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${c[i % 6]};--d:${2.2 + Math.random() * 2}s;--r:${Math.random() * 1.1}s;--x:${(Math.random() - 0.5) * 160}px"></i>`).join('');
-    $('#velo').append(h); setTimeout(() => h.remove(), 5600);
+    h.innerHTML = Array.from({ length: 44 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${c[i % 6]};--d:${3.4 + Math.random() * 2.4}s;--r:${Math.random() * 1.8}s;--x:${(Math.random() - 0.5) * 160}px"></i>`).join('');
+    $('#velo').append(h); setTimeout(() => h.remove(), 7800);
   }
 
   const SEGUIR = 90;
